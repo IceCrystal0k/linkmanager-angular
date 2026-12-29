@@ -9,7 +9,8 @@ import {
     computed,
     ElementRef,
     Injector,
-    afterNextRender
+    afterNextRender,
+    untracked
 } from '@angular/core';
 import { MatTree, MatTreeModule } from '@angular/material/tree';
 import { MatButtonModule } from '@angular/material/button';
@@ -140,7 +141,7 @@ export class CategoryList {
         }
 
         this.isModuleCategoriesExpanded.set(true);
-        if (!this.findCategoryPath(this.categoryTree(), selectedId)) {
+        if (!untracked(() => this.findCategoryPath(this.categoryTree(), selectedId))) {
             this.filterText.set('');
         }
 

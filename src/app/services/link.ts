@@ -22,7 +22,7 @@ export interface LinkModel {
     description: string;
     username?: string;
     password?: string;
-    rating?: number;
+    rating?: number | null;
     last_accessed_at?: string;
     last_check_result?: number;
     updated_at?: string;

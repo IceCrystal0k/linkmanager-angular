@@ -50,6 +50,7 @@ import { getHttpErrormessageAsString } from '../../lib/http-util';
 })
 export class Dashboard implements OnInit, OnDestroy {
     protected readonly title = signal('organizer');
+    readonly ratingStars = [1, 2, 3, 4, 5];
     private router = inject(Router);
     private injector = inject(Injector);
     private authService = inject(AuthService); // Inject the service
@@ -94,6 +95,10 @@ export class Dashboard implements OnInit, OnDestroy {
     private linksCachedMap = new Map<number, LinkModel[]>();
 
     dateFormat = signal<string>('dd-MM-yy');
+
+    getRatingStarFillPercentage(rating: number, star: number): number {
+        return Math.max(0, Math.min(100, (rating - (star - 1) * 2) * 50));
+    }
 
     // Link our local template variable directly to the read-only Service Signal!
     links = signal<LinkModel[]>([]);
@@ -233,7 +238,7 @@ export class Dashboard implements OnInit, OnDestroy {
             .pipe(finalize(() => this.isLinksLoading.set(false)))
             .subscribe({
                 next: (data) => {
-                    this.links.set(this.transformLinks(data.data));
+                    this.links.set(data.totalCount === 0 ? [] : this.transformLinks(data.data));
                 },
                 error: (err) => {
                     const errorMessage = getHttpErrormessageAsString(err, 'Failed to search links. Please try again later.');
@@ -658,26 +663,52 @@ export class Dashboard implements OnInit, OnDestroy {
     updateLinkList(eventData: LinkUpdatedEvent) {
         const { link, action } = eventData;
         const currentLinks = this.links() || [];
-        const existingLink = currentLinks?.find((l) => l.id === link.id) || [];
+        const existingLink = currentLinks.find((l) => l.id === link.id);
 
         if (action === 'add') {
             this.links.set([...currentLinks, link]);
             this.linksCachedMap.set(link.category_id, this.links());
         } else if (action === 'update' && existingLink) {
-            let updatedLinks;
+            let updatedLinks: LinkModel[];
+            const selectedCategoryId = this.selectedCategory()?.id ?? existingLink.category_id;
+            const isSearchActive = this.searchQuery().length >= 3;
             // if category changed, remove the item from current links
-            if (link.category_id !== this.selectedCategory()?.id) {
+            if (link.category_id !== selectedCategoryId) {
                 updatedLinks = currentLinks.filter((l) => l.id !== link.id);
-                // update the link list in the new category
-                const newCategoryUpdatedLinks = this.linksCachedMap.get(link.category_id) || [];
-                newCategoryUpdatedLinks.push(link);
-                this.linksCachedMap.set(link.category_id, newCategoryUpdatedLinks);
             } else {
                 updatedLinks = currentLinks.map((l) => (l.id === link.id ? link : l));
             }
-            // update the links in the current selected category
             this.links.set(updatedLinks);
-            this.linksCachedMap.set(this.selectedCategory()?.id || link.category_id, updatedLinks);
+
+            if (isSearchActive) {
+                const previousCategoryLinks = this.linksCachedMap.get(existingLink.category_id);
+                if (previousCategoryLinks) {
+                    this.linksCachedMap.set(
+                        existingLink.category_id,
+                        existingLink.category_id === link.category_id
+                            ? previousCategoryLinks.map((cachedLink) => (cachedLink.id === link.id ? link : cachedLink))
+                            : previousCategoryLinks.filter((cachedLink) => cachedLink.id !== link.id)
+                    );
+                }
+
+                if (existingLink.category_id !== link.category_id) {
+                    const newCategoryLinks = this.linksCachedMap.get(link.category_id);
+                    if (newCategoryLinks) {
+                        this.linksCachedMap.set(
+                            link.category_id,
+                            newCategoryLinks.some((cachedLink) => cachedLink.id === link.id)
+                                ? newCategoryLinks.map((cachedLink) => (cachedLink.id === link.id ? link : cachedLink))
+                                : [...newCategoryLinks, link]
+                        );
+                    }
+                }
+            } else {
+                if (link.category_id !== selectedCategoryId) {
+                    const newCategoryLinks = this.linksCachedMap.get(link.category_id) || [];
+                    this.linksCachedMap.set(link.category_id, [...newCategoryLinks, link]);
+                }
+                this.linksCachedMap.set(selectedCategoryId, updatedLinks);
+            }
         } else if (action === 'delete' && existingLink) {
             const updatedLinks = currentLinks.filter((l) => l.id !== link.id);
             this.links.set(updatedLinks);
@@ -725,10 +756,14 @@ export class Dashboard implements OnInit, OnDestroy {
                     description: item.description,
                     comment: item.comment,
                     price: item.price,
-                    currency_id: item.currency_id || CurrencyType.RON
+                    currency_id: item.currency_id || CurrencyType.RON,
+                    rating: item.rating ?? null,
+                    username: item.username ?? '',
+                    password: item.password ?? ''
                 },
                 data: {
-                    categories: this.getCategoryListForDropdown(item.category.module_id)
+                    categories: this.getCategoryListForDropdown(item.category.module_id),
+                    isEditing: true,
                 },
                 id: item.id,
                 saveCallback: (id: number, result: Partial<LinkModel> | false) => this.saveLinkHandler(id, result, 'update')

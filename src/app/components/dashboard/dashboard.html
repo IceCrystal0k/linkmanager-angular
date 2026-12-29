@@ -108,7 +108,6 @@
         }
       </div>
       @if (selectedCategory() || searchQuery().length >= 3) {
-      <div>
         <!-- Scrollable Data Items Row -->
         @if (isLinksLoading()) {
         <app-skeleton-loader [loading]="isLinksLoading()" />
@@ -128,9 +127,18 @@
                   {{ item.name }}
                 </h3>
               </div>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 font-medium text-slate-600">{{
-                item.updated_at | date: dateFormat()
-                }}</span>
+              @if (item.rating != null) {
+              <span class="inline-flex items-center gap-0.5 text-amber-400 text-sm" role="img"
+                [attr.aria-label]="'Rating ' + item.rating + ' out of 10'">
+                @for (star of ratingStars; track star) {
+                <span class="relative inline-block leading-none">
+                  <span aria-hidden="true" class="text-slate-300">★</span>
+                  <span aria-hidden="true" class="absolute inset-y-0 left-0 overflow-hidden text-amber-400"
+                    [style.width.%]="getRatingStarFillPercentage(item.rating, star)">★</span>
+                </span>
+                }
+              </span>
+              }
             </div>
             @if (item.breadcrumbs?.length) {
             <div class="mb-1 flex items-center gap-1 text-xs text-slate-500">
@@ -150,7 +158,6 @@
           }
         </div>
         }
-      </div>
       } @else {
       <!-- Empty Landing State Placeholder -->
       <div class="flex-1 flex flex-col items-center justify-center text-slate-400">
@@ -185,7 +192,26 @@
       <div class="p-6 link-content select-text">
         <div class="bg-white p-6 rounded-xl border border-slate-200/60 shadow-sm flex flex-col gap-4">
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Target Web URL</label>
+            <div class="mb-1 flex items-center justify-between gap-4">
+              <label class="inline-flex items-center gap-4 text-xs font-bold uppercase tracking-wider text-slate-400">
+              Target Web URL
+              @if (selectedLink().rating != null) {
+              <span class="inline-flex items-center gap-0.5 text-amber-400" role="img"
+                [attr.aria-label]="'Rating ' + selectedLink().rating + ' out of 10'">
+                @for (star of ratingStars; track star) {
+                <span class="relative inline-block leading-none">
+                  <span aria-hidden="true" class="text-slate-300">★</span>
+                  <span aria-hidden="true" class="absolute inset-y-0 left-0 overflow-hidden text-amber-400"
+                    [style.width.%]="getRatingStarFillPercentage(selectedLink().rating, star)">★</span>
+                </span>
+                }
+              </span>
+              }
+              </label>
+              <span class="text-xs font-bold text-slate-400 whitespace-nowrap">
+                Last update : {{ selectedLink().updated_at | date: dateFormat() }}
+              </span>
+            </div>
             <a [href]="selectedLink().url" target="_blank"
               class="text-blue-600 font-medium hover:underline text-sm break-all flex items-center gap-1">
               {{ selectedLink().url }}

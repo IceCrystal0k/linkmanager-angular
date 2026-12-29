@@ -74,6 +74,32 @@ describe('CategoryList', () => {
         expect(filteredTree[0].children?.[0].children?.map((category) => category.id)).toEqual([3]);
     });
 
+    it('does not clear the filter when its results exclude the selected category', () => {
+        fixture.componentRef.setInput('module', {
+            id: 1,
+            name: 'Work',
+            slug: 'work',
+            icon: 'folder',
+            order_index: 1,
+            description: '',
+            enabled: true
+        });
+        fixture.componentRef.setInput('categoryTreeData', [
+            { id: 1, name: 'Projects', module_id: 1 },
+            { id: 2, name: 'Documents', module_id: 1 }
+        ]);
+        fixture.componentRef.setInput('selectedCategoryId', 1);
+        fixture.detectChanges();
+
+        component.filterText.set('d');
+        fixture.detectChanges();
+        component.filterText.set('do');
+        fixture.detectChanges();
+
+        expect(component.filterText()).toBe('do');
+        expect(component.categoryTree().map((category) => category.id)).toEqual([2]);
+    });
+
     it('highlights every case-insensitive match in a category name', () => {
         component.filterText.set('do');
 
